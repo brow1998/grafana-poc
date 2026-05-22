@@ -108,6 +108,56 @@ chmod +x scripts/*.sh
 | `llm_fallback_activations_total` | Fallback routing events |
 | `llm_concurrent_requests` | In-flight requests per model |
 
+## Screenshots
+
+<details>
+<summary><strong>View all dashboard screenshots</strong></summary>
+
+<details>
+<summary>overview</summary>
+
+![overview](screenshots/overview.png)
+
+</details>
+
+<details>
+<summary>executive-overview</summary>
+
+![executive-overview](screenshots/executive-overview.png)
+
+![executive-overview-2](screenshots/executive-overview-2.png)
+
+</details>
+
+<details>
+<summary>performance-slo</summary>
+
+![performance-slo](screenshots/performance-slo.png)
+
+![performance-slo-2](screenshots/performance-slo-2.png)
+
+![performance-slo-3](screenshots/performance-slo-3.png)
+
+</details>
+
+<details>
+<summary>reliability</summary>
+
+![reliability](screenshots/reliability.png)
+
+![reliability-2](screenshots/reliability-2.png)
+
+</details>
+
+<details>
+<summary>capacity-and-ops</summary>
+
+![capacity-and-ops](screenshots/capacity-and-ops.png)
+
+</details>
+
+</details>
+
 ## Project layout
 
 ```
@@ -144,3 +194,4 @@ docker compose down -v   # removes volumes (full reset)
 - **Empty ClickHouse**: `docker compose logs consumer-clickhouse`
 - **ClickHouse plugin**: installed on first Grafana boot (~1 min)
 - **Empty Loki**: expected at low error rates; run `provider-outage` or `rate-limit-storm`
+
