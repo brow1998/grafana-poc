@@ -1,0 +1,744 @@
+{
+  "uid": "llm-perf",
+  "title": "Performance & SLO",
+  "description": "Latency, streaming UX, and service-level indicators for LLM workloads.",
+  "tags": [
+    "engineering",
+    "slo",
+    "llm"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 22,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Audience:** Engineering, LLM platform, SRE  \n**Use this view for:** latency, TTFT, streaming quality, context pressure, error-budget style KPIs.  \n**Skip:** executive budget roll-ups \u2014 see *Executive Overview* and *Cost & FinOps*."
+      },
+      "transparent": true
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### How to read this dashboard\n\n| Metric | Why it matters |\n|--------|----------------|\n| **End-to-end latency (p95)** | Worst-case user wait time; primary engineering SLO. |\n| **TTFT (p95)** | Time until the first token in streaming chat \u2014 perceived responsiveness. Target: **< 2s**. |\n| **Tokens/s** | Generation speed after streaming starts. Low values feel like a slow typer. |\n| **Inter-token latency** | Smoothness of streaming; spikes feel like stuttering. |\n| **ms per output token** | Fair latency comparison across models with different output lengths. |\n| **Context utilization** | How full the context window is; **> 80%** suggests truncation risk. |\n| **SLO row (bottom)** | Quick red/green health for availability, truncation, latency, TTFT. |\n"
+      },
+      "transparent": true
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### End-to-end latency"
+      },
+      "transparent": true
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Latency by model \u2014 p95 (ms)",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (model, le) (rate(llm_latency_ms_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "p95 {{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms"
+        }
+      },
+      "description": "Focus on p95 lines per model. p50 is available in Explore if needed."
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Latency by model \u2014 p50 (ms)",
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.50, sum by (model, le) (rate(llm_latency_ms_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "p50 {{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms"
+        }
+      },
+      "description": "Typical (median) experience per model."
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Streaming UX"
+      },
+      "transparent": true
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "TTFT by model \u2014 p95 (ms)",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (model, le) (rate(llm_ttft_ms_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "p95 {{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms"
+        }
+      },
+      "description": "First-token delay \u2014 critical for chat UIs."
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Generation throughput \u2014 p50 tokens/s",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.50, sum by (model, le) (rate(llm_tokens_per_second_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          }
+        }
+      },
+      "description": "Median output tokens per second."
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Inter-token latency \u2014 p95 (ms)",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (model, le) (rate(llm_inter_token_latency_ms_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms"
+        }
+      },
+      "description": "Streaming smoothness."
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Latency p95: streaming vs non-streaming",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (stream, le) (rate(llm_latency_ms_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "stream={{stream}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms"
+        }
+      },
+      "description": "Compare `stream=true` vs `false`."
+    },
+    {
+      "id": 5,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Fair comparison & context pressure"
+      },
+      "transparent": true
+    },
+    {
+      "id": 30,
+      "type": "table",
+      "title": "ms per output token (by size bucket)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 28
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT multiIf(output_tokens<100,'0-100',output_tokens<500,'100-500',output_tokens<2000,'500-2k','2k+') AS bucket, model, round(avg(total_latency_ms / nullIf(output_tokens, 0)), 2) AS ms_per_token FROM llm_observability.llm_events WHERE $__timeFilter(ts) AND status_code=200 AND output_tokens>0 GROUP BY bucket, model ORDER BY bucket, model"
+        }
+      ],
+      "description": "Normalizes latency for long vs short answers."
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Context window utilization \u2014 p50",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 28
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.50, sum by (model, le) (rate(llm_context_utilization_ratio_bucket[5m])))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "percentunit"
+        }
+      },
+      "description": "Fraction of model context limit used. Watch models above 0.8."
+    },
+    {
+      "id": 6,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Service indicators (quick health)"
+      },
+      "transparent": true
+    },
+    {
+      "id": 40,
+      "type": "stat",
+      "title": "Availability",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 37
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - sum(rate(llm_errors_total[5m]))/clamp_min(sum(rate(llm_requests_total[5m])),0.001))*100",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 95
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "description": "Target > 99% successful requests."
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "Non-truncation rate",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 37
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(1 - sum(rate(llm_finish_reason_total{reason=\"length\"}[5m]))/clamp_min(sum(rate(llm_finish_reason_total[5m])),0.001))*100",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 95
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "description": "% completions not ending due to max tokens."
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Global p95 latency",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 37
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum(rate(llm_latency_ms_bucket[5m])) by (le))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 3000
+              },
+              {
+                "color": "red",
+                "value": 10000
+              }
+            ]
+          }
+        }
+      },
+      "description": "End-to-end p95 across all models."
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "Global p95 TTFT",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 37
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum(rate(llm_ttft_ms_bucket[5m])) by (le))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "ms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1500
+              },
+              {
+                "color": "red",
+                "value": 2000
+              }
+            ]
+          }
+        }
+      },
+      "description": "First-token p95 across all models."
+    }
+  ],
+  "links": [
+    {
+      "title": "Executive",
+      "url": "/d/llm-exec"
+    },
+    {
+      "title": "Cost & FinOps",
+      "url": "/d/llm-cost"
+    },
+    {
+      "title": "Performance",
+      "url": "/d/llm-perf"
+    },
+    {
+      "title": "Reliability",
+      "url": "/d/llm-reliability"
+    },
+    {
+      "title": "Capacity",
+      "url": "/d/llm-capacity"
+    }
+  ]
+}

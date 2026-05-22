@@ -1,0 +1,733 @@
+{
+  "uid": "llm-exec",
+  "title": "Executive Overview",
+  "description": "High-level business and product health KPIs for LLM API usage.",
+  "tags": [
+    "executive",
+    "business",
+    "llm"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 22,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Audience:** Executives, product leaders, finance partners  \n**Use this view for:** spend, adoption, and product-quality signals (truncation, safety filters).  \n**Skip:** per-tenant debugging and simulator tuning \u2014 see *Reliability* and *Capacity* dashboards."
+      },
+      "transparent": true
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Key metrics (top row)"
+      },
+      "transparent": true
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Cost MTD (USD)",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT round(sum(cost_usd), 2) FROM llm_observability.llm_events WHERE $__timeFilter(ts) AND ts >= toStartOfMonth(now())"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "currencyUSD"
+        }
+      },
+      "description": "Month-to-date LLM spend."
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "$/Mtok (blended input)",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT round(sum(cost_usd)/nullIf(sum(input_tokens),0)*1e6,4) FROM llm_observability.llm_events WHERE $__timeFilter(ts) AND input_tokens>0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "currencyUSD"
+        }
+      },
+      "description": "Blended input token unit cost."
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "$/Mtok (blended output)",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT round(sum(cost_usd)/nullIf(sum(output_tokens),0)*1e6,4) FROM llm_observability.llm_events WHERE $__timeFilter(ts) AND output_tokens>0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "currencyUSD"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "DAU",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT uniqExact(user_id) FROM llm_observability.llm_events WHERE $__timeFilter(ts)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          }
+        }
+      },
+      "description": "Distinct users in the selected time range."
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Truncation rate",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT round(100*countIf(finish_reason='length')/nullIf(count(),0),2) FROM llm_observability.llm_events WHERE $__timeFilter(ts) AND status_code=200"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        }
+      },
+      "description": "% responses cut off by max tokens \u2014 direct UX risk."
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Content-filter rate",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT round(100*countIf(finish_reason='content_filter')/nullIf(count(),0),2) FROM llm_observability.llm_events WHERE $__timeFilter(ts) AND status_code=200"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        }
+      },
+      "description": "Safety/policy blocks on successful completions."
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 7
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Volume & adoption"
+      },
+      "transparent": true
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Request rate (RPS)",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(llm_requests_total[1m]))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "total"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          }
+        }
+      },
+      "description": "Aggregate API requests per second."
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Token throughput",
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(llm_tokens_total{direction=\"input\"}[1m]))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "input tokens/s"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(llm_tokens_total{direction=\"output\"}[1m]))",
+          "refId": "B",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "output tokens/s"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          }
+        }
+      },
+      "description": "Prompt vs completion volume."
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Breakdowns"
+      },
+      "transparent": true
+    },
+    {
+      "id": 30,
+      "type": "piechart",
+      "title": "Cost share by model",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 15
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT model, sum(cost_usd) AS cost FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY model ORDER BY cost DESC LIMIT 5"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "fields": "/^cost$/",
+          "values": true
+        },
+        "legend": {
+          "displayMode": "table",
+          "placement": "right"
+        }
+      },
+      "description": "Which models drive spend."
+    },
+    {
+      "id": 31,
+      "type": "barchart",
+      "title": "Top tenants by volume",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 15
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT tenant_id, count() AS requests FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY tenant_id ORDER BY requests DESC LIMIT 5"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "legend": {
+          "displayMode": "list"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Requests/s by model",
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 15
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (model) (rate(llm_requests_total[1m]))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          }
+        }
+      },
+      "description": "Adoption and load per model \u2014 one line per model in the legend."
+    },
+    {
+      "id": 33,
+      "type": "barchart",
+      "title": "Requests by region",
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT region, count() AS requests FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY region ORDER BY requests DESC"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "legend": {
+          "displayMode": "list"
+        }
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Executive",
+      "url": "/d/llm-exec"
+    },
+    {
+      "title": "Cost & FinOps",
+      "url": "/d/llm-cost"
+    },
+    {
+      "title": "Performance",
+      "url": "/d/llm-perf"
+    },
+    {
+      "title": "Reliability",
+      "url": "/d/llm-reliability"
+    },
+    {
+      "title": "Capacity",
+      "url": "/d/llm-capacity"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+target_eps: 500
+peak_eps: 1000
+workers: 4
+kafka:
+  bootstrap: redpanda:9092
+  topic: llm.events
+  linger_ms: 20
+  compression: zstd
+http_port: 8080
+error_rate_baseline: 0.005
+finish_reason:
+  stop: 0.92
+  length: 0.04
+  content_filter: 0.015
+  tool_calls: 0.025
+model_weights:
+  gpt-3.5-turbo: 0.40
+  gpt-4-turbo: 0.25
+  claude-3.7-sonnet: 0.15
+  llama-3.1-70b: 0.12
+  text-embedding-3-large: 0.08
+tenant_count: 50
+regions:
+  us-east-1: 0.55
+  eu-west-1: 0.30
+  ap-south-1: 0.15
+client_apps:
+  web: 0.30
+  mobile: 0.15
+  api: 0.35
+  sdk-python: 0.20

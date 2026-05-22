@@ -1,0 +1,430 @@
+{
+  "uid": "llm-cost",
+  "title": "Cost & FinOps",
+  "description": "Unit economics, tenant chargeback, and spend drivers.",
+  "tags": [
+    "finops",
+    "business",
+    "llm"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 22,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 2,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Audience:** FinOps, procurement, platform economics  \n**Use this view for:** unit economics ($/Mtok), spend by model/tier, tenant chargeback tables.  \n**Skip:** latency SLOs \u2014 see *Performance & SLO*."
+      },
+      "transparent": true
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Spend rate (by dimension)"
+      },
+      "transparent": true
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Cost rate by model (USD/s)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 3
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (model) (rate(llm_cost_usd_total[1m]))",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "Spend velocity per model. Compare expensive (GPT-4) vs efficient (Llama) lines."
+        }
+      },
+      "description": "currencyUSD"
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Cost by tenant tier (USD per interval)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 3
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT $__timeInterval(ts) AS time, tenant_tier, sum(cost_usd) AS cost FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY time, tenant_tier ORDER BY time"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "tenant_tier"
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "currencyUSD"
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      },
+      "description": "Stacked view: enterprise vs pro vs free consumption."
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "#### Unit economics & chargeback"
+      },
+      "transparent": true
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "$/Mtok by model",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 12
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT model, provider, round(sum(cost_usd)/nullIf(sum(input_tokens),0)*1e6,4) AS usd_per_mtok_in, round(sum(cost_usd)/nullIf(sum(output_tokens),0)*1e6,4) AS usd_per_mtok_out, sum(input_tokens) AS inp, sum(output_tokens) AS outp FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY model, provider ORDER BY usd_per_mtok_in DESC"
+        }
+      ],
+      "description": "Side-by-side input vs output unit cost \u2014 use for model mix decisions."
+    },
+    {
+      "id": 21,
+      "type": "table",
+      "title": "Tenant drill-down",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 12
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT tenant_id, tenant_tier, count() AS requests, sum(cost_usd) / count() AS usd_per_request, sum(cost_usd) AS total_cost_usd FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY tenant_id, tenant_tier ORDER BY total_cost_usd DESC LIMIT 20"
+        }
+      ],
+      "description": "Chargeback table for customer success and finance."
+    },
+    {
+      "id": 22,
+      "type": "barchart",
+      "title": "Output/input token ratio by tenant",
+      "gridPos": {
+        "h": 6,
+        "w": 10,
+        "x": 0,
+        "y": 20
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT tenant_id, round(sum(output_tokens)/nullIf(sum(input_tokens),0),3) AS ratio FROM llm_observability.llm_events WHERE $__timeFilter(ts) GROUP BY tenant_id ORDER BY ratio DESC LIMIT 15"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "legend": {
+          "displayMode": "list"
+        }
+      },
+      "description": "High ratio may mean verbose outputs or inefficient prompting."
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Est. cache savings (USD)",
+      "gridPos": {
+        "h": 6,
+        "w": 4,
+        "x": 10,
+        "y": 20
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "clickhouse"
+          },
+          "editorType": "sql",
+          "format": 1,
+          "queryType": "table",
+          "pluginVersion": "4.10.1",
+          "refId": "A",
+          "meta": {
+            "builderOptions": {
+              "columns": [],
+              "database": "llm_observability",
+              "limit": 1000,
+              "mode": "list",
+              "queryType": "table",
+              "table": "llm_events"
+            }
+          },
+          "rawSql": "SELECT round(sum(cached_tokens)*0.000003,2) FROM llm_observability.llm_events WHERE $__timeFilter(ts)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "currencyUSD"
+        }
+      },
+      "description": "Rough $ saved from cached prompt tokens (provider-dependent)."
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Agentic: tool-call success %",
+      "gridPos": {
+        "h": 6,
+        "w": 10,
+        "x": 14,
+        "y": 20
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(llm_tool_calls_total{outcome=\"succeeded\"}[5m]))/clamp_min(sum(rate(llm_tool_calls_total[5m])),0.001)*100",
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "legendFormat": "success %"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean",
+            "lastNotNull"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "lineWidth": 2
+          },
+          "unit": "percent"
+        }
+      },
+      "description": "Share of tool calls that succeed \u2014 agentic workload health."
+    }
+  ],
+  "links": [
+    {
+      "title": "Executive",
+      "url": "/d/llm-exec"
+    },
+    {
+      "title": "Cost & FinOps",
+      "url": "/d/llm-cost"
+    },
+    {
+      "title": "Performance",
+      "url": "/d/llm-perf"
+    },
+    {
+      "title": "Reliability",
+      "url": "/d/llm-reliability"
+    },
+    {
+      "title": "Capacity",
+      "url": "/d/llm-capacity"
+    }
+  ]
+}
