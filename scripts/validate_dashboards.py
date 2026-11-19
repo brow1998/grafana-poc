@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate all dashboard queries against ClickHouse, Prometheus, and Loki."""
+
 from __future__ import annotations
 
 import json
@@ -72,12 +73,14 @@ def collect_panels(path: Path) -> list[dict]:
         ds = p.get("datasource", {})
         dstype = ds.get("type", "")
         for t in p.get("targets", []):
-            out.append({
-                "dashboard": d.get("title"),
-                "panel": p.get("title"),
-                "type": dstype,
-                "target": t,
-            })
+            out.append(
+                {
+                    "dashboard": d.get("title"),
+                    "panel": p.get("title"),
+                    "type": dstype,
+                    "target": t,
+                }
+            )
     return out
 
 
@@ -114,7 +117,7 @@ def main() -> int:
                 errors.append((title, msg))
                 print(f"  FAIL {title}: {msg}")
 
-    print(f"\n{'='*50}")
+    print(f"\n{'=' * 50}")
     print(f"OK: {ok}  FAIL: {len(errors)}")
     for title, msg in errors:
         print(f"  - {title}: {msg[:200]}")

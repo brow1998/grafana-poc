@@ -1,15 +1,15 @@
 """Injectable incident scenarios for live demos."""
+
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
 class ActiveScenario:
     name: str
-    target: Optional[str] = None
+    target: str | None = None
     started_at: float = field(default_factory=time.time)
     duration_sec: float = 120.0
     multiplier: float = 3.0
@@ -22,7 +22,7 @@ class ScenarioManager:
     def __init__(self) -> None:
         self._active: list[ActiveScenario] = []
 
-    def trigger(self, name: str, target: Optional[str] = None, duration: float = 120.0) -> dict:
+    def trigger(self, name: str, target: str | None = None, duration: float = 120.0) -> dict:
         scenario = ActiveScenario(name=name, target=target, duration_sec=duration)
         self._active.append(scenario)
         self._prune()

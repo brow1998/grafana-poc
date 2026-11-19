@@ -1,0 +1,30 @@
+[project]
+name = "llm-observability-poc"
+version = "1.0.0"
+description = "LLM-as-a-Service observability prototype: tooling and tests (services run in Docker)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "aiokafka>=0.11,<1",
+    "clickhouse-connect>=0.8,<1",
+    "pyyaml>=6",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint.per-file-ignores]
+# Validators and shippers report any failure and carry on, by design.
+"scripts/*" = ["BLE001"]
+"consumers/loki_shipper/*" = ["BLE001"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["simulator", "scripts"]

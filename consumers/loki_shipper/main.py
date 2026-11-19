@@ -1,4 +1,5 @@
 """Ship error events from Kafka to Loki."""
+
 from __future__ import annotations
 
 import asyncio
@@ -36,27 +37,32 @@ def to_loki_payload(entries: list[dict]) -> dict:
         )
         key = labels
         if key not in streams:
-            streams[key] = {"stream": {
-                "tenant": ev["tenant_id"],
-                "model": ev["model"],
-                "provider": ev["provider"],
-                "error_type": ev.get("error_type") or "unknown",
-                "region": ev["region"],
-                "status": str(ev["status_code"]),
-            }, "values": []}
+            streams[key] = {
+                "stream": {
+                    "tenant": ev["tenant_id"],
+                    "model": ev["model"],
+                    "provider": ev["provider"],
+                    "error_type": ev.get("error_type") or "unknown",
+                    "region": ev["region"],
+                    "status": str(ev["status_code"]),
+                },
+                "values": [],
+            }
         ts_ns = str(int(time.time() * 1e9))
-        line = json.dumps({
-            "event_id": ev["event_id"],
-            "ts": ev["ts"],
-            "tenant_id": ev["tenant_id"],
-            "model": ev["model"],
-            "status_code": ev["status_code"],
-            "error_type": ev.get("error_type"),
-            "attempt_number": ev.get("attempt_number"),
-            "fallback_from_model": ev.get("fallback_from_model"),
-            "input_tokens": ev["input_tokens"],
-            "message": f"LLM API error: {ev.get('error_type')} status={ev['status_code']}",
-        })
+        line = json.dumps(
+            {
+                "event_id": ev["event_id"],
+                "ts": ev["ts"],
+                "tenant_id": ev["tenant_id"],
+                "model": ev["model"],
+                "status_code": ev["status_code"],
+                "error_type": ev.get("error_type"),
+                "attempt_number": ev.get("attempt_number"),
+                "fallback_from_model": ev.get("fallback_from_model"),
+                "input_tokens": ev["input_tokens"],
+                "message": f"LLM API error: {ev.get('error_type')} status={ev['status_code']}",
+            }
+        )
         streams[key]["values"].append([ts_ns, line])
     return {"streams": list(streams.values())}
 

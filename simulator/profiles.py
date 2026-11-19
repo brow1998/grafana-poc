@@ -1,9 +1,9 @@
 """Model catalog, tenants, and sampling helpers."""
+
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class ModelProfile:
     base_tps: float
     cache_discount: float
     max_concurrent: int
-    fallback_to: Optional[str] = None
+    fallback_to: str | None = None
 
 
 MODELS: dict[str, ModelProfile] = {
@@ -142,9 +142,11 @@ def sample_tokens(model: ModelProfile, long_prompt: bool = False) -> tuple[int, 
 
 
 def compute_cost(model: ModelProfile, inp: int, out: int, cached: int) -> float:
-    billable_in = max(0, inp - cached)
+    """USD for one request. Cached input tokens are billed at the discounted input price."""
+    cached = min(max(cached, 0), inp)
+    fresh_in = inp - cached
     return (
-        billable_in * model.price_in_per_mtok / 1_000_000
-        + out * model.price_out_per_mtok / 1_000_000
-        - cached * model.price_in_per_mtok * model.cache_discount / 1_000_000
-    )
+        fresh_in * model.price_in_per_mtok
+        + cached * model.price_in_per_mtok * (1 - model.cache_discount)
+        + out * model.price_out_per_mtok
+    ) / 1_000_000

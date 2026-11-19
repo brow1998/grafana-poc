@@ -1,34 +1,28 @@
 """Event generation and Kafka production."""
+
 from __future__ import annotations
 
 import json
 import math
-import os
 import random
-import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from aiokafka import AIOKafkaProducer
-
 from profiles import (
-    MODELS,
-    CLIENT_APPS,
-    REGIONS,
     ENDPOINTS,
-    ModelProfile,
+    MODELS,
     Tenant,
-    build_tenants,
-    weighted_choice,
-    sample_tokens,
     compute_cost,
+    sample_tokens,
+    weighted_choice,
 )
 from scenarios import ScenarioManager
 
 
 def diurnal_multiplier() -> float:
     """Sinusoidal daily pattern: peak ~14:00 UTC, trough ~04:00."""
-    hour = datetime.now(timezone.utc).hour + datetime.now(timezone.utc).minute / 60.0
+    hour = datetime.now(UTC).hour + datetime.now(UTC).minute / 60.0
     return 0.6 + 0.4 * math.sin((hour - 6) * math.pi / 12)
 
 
@@ -70,10 +64,10 @@ class EventGenerator:
 
     def generate_one(self) -> dict:
         if self._pending_retries and random.random() < 0.7:
-            base = self._pending_retries.pop(0)
+            base = dict(self._pending_retries.pop(0))  # a new event, not a mutation of the failed one
             base["attempt_number"] = 2
             base["event_id"] = str(uuid.uuid4())
-            base["ts"] = datetime.now(timezone.utc).isoformat()
+            base["ts"] = datetime.now(UTC).isoformat()
             if random.random() < 0.85:
                 base["status_code"] = 200
                 base["error_type"] = None
@@ -116,17 +110,49 @@ class EventGenerator:
             if random.random() < 0.7:
                 self._pending_retries.append(
                     self._build_event_dict(
-                        tenant, model, region, client_app, inp, out,
-                        status_code, error_type, finish_reason, ttft_ms,
-                        total_latency_ms, tps, inter_token_p95, cached, cost,
-                        tool_calls_count, tool_calls_succeeded, 1, None, stream,
+                        tenant,
+                        model,
+                        region,
+                        client_app,
+                        inp,
+                        out,
+                        status_code,
+                        error_type,
+                        finish_reason,
+                        ttft_ms,
+                        total_latency_ms,
+                        tps,
+                        inter_token_p95,
+                        cached,
+                        cost,
+                        tool_calls_count,
+                        tool_calls_succeeded,
+                        1,
+                        None,
+                        stream,
                     )
                 )
             return self._build_event_dict(
-                tenant, model, region, client_app, inp, out,
-                status_code, error_type, finish_reason, ttft_ms,
-                total_latency_ms, tps, inter_token_p95, cached, cost,
-                tool_calls_count, tool_calls_succeeded, attempt_number, fallback_from, stream,
+                tenant,
+                model,
+                region,
+                client_app,
+                inp,
+                out,
+                status_code,
+                error_type,
+                finish_reason,
+                ttft_ms,
+                total_latency_ms,
+                tps,
+                inter_token_p95,
+                cached,
+                cost,
+                tool_calls_count,
+                tool_calls_succeeded,
+                attempt_number,
+                fallback_from,
+                stream,
             )
 
         rate_boost = self.scenarios.rate_limit_boost(tenant.id)
@@ -135,8 +161,26 @@ class EventGenerator:
             status_code = 429 if random.random() < 0.7 else random.choice([400, 408, 500])
             error_type = {429: "rate_limit", 400: "context_length", 408: "timeout", 500: "upstream"}[status_code]
             ev = self._build_event_dict(
-                tenant, model, region, client_app, inp, out,
-                status_code, error_type, "stop", 0, random.uniform(50, 500), 0, 0, 0, 0, 0, 0, 1, None, False,
+                tenant,
+                model,
+                region,
+                client_app,
+                inp,
+                out,
+                status_code,
+                error_type,
+                "stop",
+                0,
+                random.uniform(50, 500),
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                None,
+                False,
             )
             if status_code in (408, 500, 502, 503) and random.random() < 0.7:
                 self._pending_retries.append(ev)
@@ -168,22 +212,55 @@ class EventGenerator:
             tool_calls_succeeded = sum(1 for _ in range(tool_calls_count) if random.random() < 0.85)
 
         return self._build_event_dict(
-            tenant, model, region, client_app, inp, out,
-            200, None, finish_reason, ttft_ms, total_latency_ms, tps,
-            inter_token_p95, cached, cost, tool_calls_count, tool_calls_succeeded,
-            1, None, stream,
+            tenant,
+            model,
+            region,
+            client_app,
+            inp,
+            out,
+            200,
+            None,
+            finish_reason,
+            ttft_ms,
+            total_latency_ms,
+            tps,
+            inter_token_p95,
+            cached,
+            cost,
+            tool_calls_count,
+            tool_calls_succeeded,
+            1,
+            None,
+            stream,
         )
 
     def _build_event_dict(
-        self, tenant, model, region, client_app, inp, out,
-        status_code, error_type, finish_reason, ttft_ms, total_latency_ms, tps,
-        inter_token_p95, cached, cost, tool_calls_count, tool_calls_succeeded,
-        attempt_number, fallback_from, stream,
+        self,
+        tenant,
+        model,
+        region,
+        client_app,
+        inp,
+        out,
+        status_code,
+        error_type,
+        finish_reason,
+        ttft_ms,
+        total_latency_ms,
+        tps,
+        inter_token_p95,
+        cached,
+        cost,
+        tool_calls_count,
+        tool_calls_succeeded,
+        attempt_number,
+        fallback_from,
+        stream,
     ) -> dict:
         endpoint = ENDPOINTS["embed"] if model.id == "text-embedding-3-large" else ENDPOINTS["chat"]
         return {
             "event_id": str(uuid.uuid4()),
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "tenant_id": tenant.id,
             "tenant_tier": tenant.tier,
             "user_id": f"usr_{random.randint(1, 500):04d}",

@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Seed ClickHouse with ~30 minutes of historical LLM events."""
+
 from __future__ import annotations
 
-import random
 import sys
-import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 # Allow importing simulator modules
@@ -17,12 +16,34 @@ from profiles import build_tenants
 from scenarios import ScenarioManager
 
 COLUMNS = [
-    "event_id", "ts", "tenant_id", "tenant_tier", "user_id", "api_key_id",
-    "model", "model_context_limit", "provider", "endpoint", "region",
-    "status_code", "error_type", "input_tokens", "output_tokens", "cached_tokens",
-    "ttft_ms", "total_latency_ms", "tokens_per_second", "inter_token_latency_ms_p95",
-    "cost_usd", "stream", "finish_reason", "tool_calls_count", "tool_calls_succeeded",
-    "attempt_number", "fallback_from_model", "client_app",
+    "event_id",
+    "ts",
+    "tenant_id",
+    "tenant_tier",
+    "user_id",
+    "api_key_id",
+    "model",
+    "model_context_limit",
+    "provider",
+    "endpoint",
+    "region",
+    "status_code",
+    "error_type",
+    "input_tokens",
+    "output_tokens",
+    "cached_tokens",
+    "ttft_ms",
+    "total_latency_ms",
+    "tokens_per_second",
+    "inter_token_latency_ms_p95",
+    "cost_usd",
+    "stream",
+    "finish_reason",
+    "tool_calls_count",
+    "tool_calls_succeeded",
+    "attempt_number",
+    "fallback_from_model",
+    "client_app",
 ]
 
 MODEL_WEIGHTS = {
@@ -85,7 +106,16 @@ def main() -> None:
         scenarios=ScenarioManager(),
     )
 
-    end = datetime.now(timezone.utc)
+    # Seeding twice would double the history (and every materialized view built on it). If the
+    # first half of the window already has events, it was seeded or the stack has been running
+    # long enough to have its own history.
+    half = max(minutes // 2, 1)
+    older = client.query(f"SELECT count() FROM llm_events WHERE ts < now() - INTERVAL {half} MINUTE").result_rows[0][0]
+    if older:
+        print(f"History already present ({older} events older than {half} minutes); nothing to seed.")
+        return
+
+    end = datetime.now(UTC)
     start = end - timedelta(minutes=minutes)
     total_events = minutes * 60 * eps
     print(f"Seeding {total_events} events from {start} to {end} -> {host}:8123")

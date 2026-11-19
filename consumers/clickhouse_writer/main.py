@@ -1,4 +1,9 @@
-"""Kafka consumer batching inserts into ClickHouse."""
+"""Kafka consumer batching inserts into ClickHouse.
+
+Offsets are committed only after ClickHouse accepts a batch, so a crash replays the batch
+instead of losing it (at-least-once).
+"""
+
 from __future__ import annotations
 
 import json
@@ -18,12 +23,34 @@ BATCH_SIZE = int(os.getenv("BATCH_SIZE", "5000"))
 FLUSH_INTERVAL = float(os.getenv("FLUSH_INTERVAL_SEC", "1"))
 
 COLUMNS = [
-    "event_id", "ts", "tenant_id", "tenant_tier", "user_id", "api_key_id",
-    "model", "model_context_limit", "provider", "endpoint", "region",
-    "status_code", "error_type", "input_tokens", "output_tokens", "cached_tokens",
-    "ttft_ms", "total_latency_ms", "tokens_per_second", "inter_token_latency_ms_p95",
-    "cost_usd", "stream", "finish_reason", "tool_calls_count", "tool_calls_succeeded",
-    "attempt_number", "fallback_from_model", "client_app",
+    "event_id",
+    "ts",
+    "tenant_id",
+    "tenant_tier",
+    "user_id",
+    "api_key_id",
+    "model",
+    "model_context_limit",
+    "provider",
+    "endpoint",
+    "region",
+    "status_code",
+    "error_type",
+    "input_tokens",
+    "output_tokens",
+    "cached_tokens",
+    "ttft_ms",
+    "total_latency_ms",
+    "tokens_per_second",
+    "inter_token_latency_ms_p95",
+    "cost_usd",
+    "stream",
+    "finish_reason",
+    "tool_calls_count",
+    "tool_calls_succeeded",
+    "attempt_number",
+    "fallback_from_model",
+    "client_app",
 ]
 
 
@@ -74,7 +101,7 @@ async def run() -> None:
         value_deserializer=lambda m: json.loads(m.decode("utf-8")),
         auto_offset_reset="earliest",
         max_poll_records=BATCH_SIZE,
-        enable_auto_commit=True,
+        enable_auto_commit=False,
     )
     await consumer.start()
     print(f"ClickHouse writer started: {KAFKA_TOPIC} -> {CH_HOST}:{CH_PORT}")
@@ -87,17 +114,19 @@ async def run() -> None:
             buffer.append(parse_event(msg.value))
             now = time.time()
             if len(buffer) >= BATCH_SIZE or (now - last_flush) >= FLUSH_INTERVAL:
-                if buffer:
-                    client.insert("llm_events", buffer, column_names=COLUMNS)
-                    print(f"Inserted {len(buffer)} rows")
-                    buffer.clear()
-                    last_flush = now
+                client.insert("llm_events", buffer, column_names=COLUMNS)
+                await consumer.commit()  # only after ClickHouse has the rows
+                print(f"Inserted {len(buffer)} rows")
+                buffer.clear()
+                last_flush = now
     finally:
         if buffer:
             client.insert("llm_events", buffer, column_names=COLUMNS)
+            await consumer.commit()
         await consumer.stop()
 
 
 if __name__ == "__main__":
     import asyncio
+
     asyncio.run(run())

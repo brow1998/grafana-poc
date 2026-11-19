@@ -6,3 +6,5 @@ __pycache__/
 .DS_Store
 docs/dashboard-screenshots/
 docs/*.pdf
+.pytest_cache/
+.ruff_cache/

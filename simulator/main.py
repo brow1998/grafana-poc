@@ -1,4 +1,5 @@
 """LLM API traffic simulator with HTTP control plane."""
+
 from __future__ import annotations
 
 import asyncio
@@ -8,10 +9,9 @@ from pathlib import Path
 
 import yaml
 from aiohttp import web
-from prometheus_client import Counter, Gauge, generate_latest, CONTENT_TYPE_LATEST
-
 from producer import EventGenerator, create_producer, diurnal_multiplier
 from profiles import build_tenants
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, generate_latest
 from scenarios import ScenarioManager
 
 EVENTS_PRODUCED = Counter("simulator_events_produced_total", "Events sent to Kafka")
@@ -40,13 +40,10 @@ async def worker_loop(
     stop: asyncio.Event,
     stats: dict,
 ) -> None:
-    interval = 1.0 / max(eps_share, 1)
     batch = []
     batch_size = 50
     while not stop.is_set():
         mult = diurnal_multiplier()
-        effective_eps = eps_share * mult
-        interval = 1.0 / max(effective_eps, 1)
         for _ in range(batch_size):
             batch.append(generator.generate_one())
         for ev in batch:

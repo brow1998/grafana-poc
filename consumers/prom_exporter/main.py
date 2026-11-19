@@ -1,14 +1,20 @@
 """Kafka consumer exposing Prometheus metrics for LLM observability."""
+
 from __future__ import annotations
 
 import asyncio
 import json
 import os
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from aiokafka import AIOKafkaConsumer
 from prometheus_client import (
-    Counter, Histogram, Gauge, REGISTRY, generate_latest, CONTENT_TYPE_LATEST,
+    CONTENT_TYPE_LATEST,
+    REGISTRY,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
 )
 
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "redpanda:9092")
@@ -17,59 +23,78 @@ KAFKA_GROUP = os.getenv("KAFKA_GROUP", "prom-exporter")
 METRICS_PORT = int(os.getenv("METRICS_PORT", "8000"))
 
 REQUESTS = Counter(
-    "llm_requests_total", "Total LLM API requests",
+    "llm_requests_total",
+    "Total LLM API requests",
     ["tenant", "model", "provider", "status"],
 )
 TOKENS = Counter(
-    "llm_tokens_total", "Token usage",
+    "llm_tokens_total",
+    "Token usage",
     ["direction", "model", "provider"],
 )
 COST = Counter(
-    "llm_cost_usd_total", "Accumulated cost USD",
+    "llm_cost_usd_total",
+    "Accumulated cost USD",
     ["tenant", "model", "provider"],
 )
 LATENCY = Histogram(
-    "llm_latency_ms", "End-to-end latency ms",
-    ["model", "stream"], buckets=(50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000),
+    "llm_latency_ms",
+    "End-to-end latency ms",
+    ["model", "stream"],
+    buckets=(50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000, 60000),
 )
 TTFT = Histogram(
-    "llm_ttft_ms", "Time to first token ms",
-    ["model", "stream"], buckets=(20, 50, 100, 200, 350, 500, 1000, 2000, 5000),
+    "llm_ttft_ms",
+    "Time to first token ms",
+    ["model", "stream"],
+    buckets=(20, 50, 100, 200, 350, 500, 1000, 2000, 5000),
 )
 TPS = Histogram(
-    "llm_tokens_per_second", "Generation throughput",
-    ["model"], buckets=(5, 10, 20, 35, 50, 80, 120, 200),
+    "llm_tokens_per_second",
+    "Generation throughput",
+    ["model"],
+    buckets=(5, 10, 20, 35, 50, 80, 120, 200),
 )
 INTER_TOKEN = Histogram(
-    "llm_inter_token_latency_ms", "Inter-token latency p95 per request",
-    ["model"], buckets=(5, 10, 20, 35, 50, 80, 120, 200),
+    "llm_inter_token_latency_ms",
+    "Inter-token latency p95 per request",
+    ["model"],
+    buckets=(5, 10, 20, 35, 50, 80, 120, 200),
 )
 CONTEXT_UTIL = Histogram(
-    "llm_context_utilization_ratio", "Context window utilization",
-    ["model"], buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+    "llm_context_utilization_ratio",
+    "Context window utilization",
+    ["model"],
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
 )
 ERRORS = Counter(
-    "llm_errors_total", "Errors by type",
+    "llm_errors_total",
+    "Errors by type",
     ["type", "provider", "region"],
 )
 FINISH_REASON = Counter(
-    "llm_finish_reason_total", "Finish reason distribution",
+    "llm_finish_reason_total",
+    "Finish reason distribution",
     ["reason", "model"],
 )
 TOOL_CALLS = Counter(
-    "llm_tool_calls_total", "Tool call outcomes",
+    "llm_tool_calls_total",
+    "Tool call outcomes",
     ["model", "outcome"],
 )
 ATTEMPTS = Counter(
-    "llm_attempts_total", "Request attempts",
+    "llm_attempts_total",
+    "Request attempts",
     ["attempt_number"],
 )
 FALLBACK = Counter(
-    "llm_fallback_activations_total", "Fallback activations",
+    "llm_fallback_activations_total",
+    "Fallback activations",
     ["from_model", "to_model"],
 )
 CONCURRENT = Gauge(
-    "llm_concurrent_requests", "Simulated in-flight requests",
+    "llm_concurrent_requests",
+    "Simulated in-flight requests",
     ["model"],
 )
 

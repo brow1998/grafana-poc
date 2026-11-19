@@ -8,11 +8,11 @@ Requires: stack running (Grafana on :3000 with data), then:
 
 Output: docs/llm-dashboards-preview.pdf (and PNGs in docs/dashboard-screenshots/)
 """
+
 from __future__ import annotations
 
 import argparse
 import sys
-import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
